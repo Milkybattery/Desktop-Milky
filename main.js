@@ -290,6 +290,16 @@ $('logBtn').onclick = () => {
   list.scrollTop = list.scrollHeight;
 };
 
+$('clearMem').onclick = () => {
+  if (confirm('Make Milky forget the whole conversation and everything she chose to remember?')) {
+    memory.clear();
+    memory.setFeet?.(feetUp, feetSince, feetUps);
+    $('logList').replaceChildren();
+    const d = document.createElement('div'); d.className = 'msg'; d.textContent = 'No messages yet.'; $('logList').appendChild(d);
+    flash('She has forgotten everything.', true);
+  }
+};
+
 let greeted = false;
 async function greet() {
   if (greeted) return;
