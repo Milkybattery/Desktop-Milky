@@ -75,6 +75,7 @@ export class Stage {
     this.blinking = false;
     this.blinkClock = 0;
     this.blinkAt = 3;
+    this.noEyes = [];
 
     this.ready = false;
     this._buildDesk();
@@ -132,6 +133,9 @@ export class Stage {
       if (o.isBone || o.type === 'Bone') this.bones[o.name] = o;
       if (o.isMesh) {
         o.frustumCulled = false;
+        if (o.morphTargetDictionary && 'NoEyes' in o.morphTargetDictionary) {
+          this.noEyes.push({ mesh: o, index: o.morphTargetDictionary.NoEyes });
+        }
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         for (const mt of mats) {
           if (mt.name === EYES_MAT) this.eyesMat = mt;
@@ -144,6 +148,7 @@ export class Stage {
     this.eyesBase = this.eyesMat?.map || null;
     this.mouthBase = this.mouthMat?.map || null;
     await this._loadFaces();
+    this._setNoEyes(0);
 
     model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(model);
@@ -313,6 +318,14 @@ export class Stage {
     const mouth = this.talking && this.talkOpen ? m.talk : m.rest;
     set(this.mouthMat, this.tex[mouth] || this.mouthBase);
     set(this.eyesMat, (this.blinking && this.tex.eyesblink) || this.tex.eyesdefault || this.eyesBase);
+    // Pupils hide exactly while the blink texture is showing.
+    this._setNoEyes(this.blinking && this.tex.eyesblink ? 1 : 0);
+  }
+
+  _setNoEyes(v) {
+    for (const { mesh, index } of this.noEyes) {
+      if (mesh.morphTargetInfluences) mesh.morphTargetInfluences[index] = v;
+    }
   }
 
   _resize() {
