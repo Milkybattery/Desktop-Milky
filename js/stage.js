@@ -25,9 +25,6 @@ const BLEND_DESK = {
   pos: [-2.934894561767578, -5.165250778198242, 1.0851020812988281],
   half: [4.211415767669678, 3.845104217529297, 0.5094791054725647],
 };
-const FOOT_MATS = new Set(['blueshiny', 'purpleshiny', 'purpleshiny2']);
-const FOOT_BONE = /^(toe|foot|heel)/;
-const OPEN_BIAS = 0.3;
 const MODEL_HEIGHT = 1.53;
 
 const MATERIAL_COLORS = {
@@ -78,13 +75,6 @@ export class Stage {
     this.blinking = false;
     this.blinkClock = 0;
     this.blinkAt = 3;
-
-    this.open = 0;
-    this.reach = null;
-    this.bump = 0;
-    this._ndc = new THREE.Vector2();
-    this._ray = new THREE.Raycaster();
-    this._ray.layers.enable(LAYER_DESK);
 
     this.ready = false;
     this._buildDesk();
@@ -196,8 +186,6 @@ export class Stage {
     this._anchorHead();
     this.ready = true;
     this._frameCamera();
-    this._measureReach();
-    this._frameCamera();
     this.renderer.setAnimationLoop((t) => this._tick(t));
   }
 
@@ -213,15 +201,10 @@ export class Stage {
     cam.updateMatrixWorld(true);
 
     const tanY = (c.sensor / c.aspect / 2) / c.lens, tanX = (c.sensor / 2) / c.lens;
-    const open = this.open || 0;
     const ty0 = Math.max(tanY, tanX / cam.aspect), tx0 = ty0 * cam.aspect;
     const sx = c.shift[0] * c.sensor / c.lens, sy = c.shift[1] * c.sensor / c.lens;
-    const ty = THREE.MathUtils.lerp(ty0, tanY, open), tx = ty * cam.aspect;
-    let e8 = sx / tx0;
-    if (open > 0 && this.reach) {
-      const mid = (this.reach.min + this.reach.max) / 2;
-      e8 = THREE.MathUtils.lerp(e8, mid / tx - OPEN_BIAS, open);
-    }
+    const ty = ty0;
+    const e8 = sx / tx0;
     cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(ty));
     cam.updateProjectionMatrix();
     const e = cam.projectionMatrix.elements;
@@ -294,61 +277,6 @@ export class Stage {
     if (this.speaking) this.talkUntil = this.t + TALK_HOLD;
   }
 
-  setOpen(p) { this.open = p; }
-
-  _measureReach() {
-    const cam = this.camera, v = new THREE.Vector3();
-    let min = Infinity, max = -Infinity;
-    for (const def of ANIMATIONS) {
-      const clip = this.actions?.[def.name]?.getClip();
-      if (!clip) continue;
-      const mixer = new THREE.AnimationMixer(this.model);
-      const act = mixer.clipAction(clip);
-      act.play();
-      for (const f of [0, 0.25, 0.5, 0.75, 1]) {
-        act.time = clip.duration * f;
-        mixer.update(0);
-        this.model.updateMatrixWorld(true);
-        for (const { mesh, all } of this._sil.parts) {
-          for (const i of all) {
-            mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).applyMatrix4(cam.matrixWorldInverse);
-            const t = v.x / -v.z;
-            if (t < min) min = t;
-            if (t > max) max = t;
-          }
-        }
-      }
-      mixer.stopAllAction();
-      mixer.uncacheRoot(this.model);
-    }
-    if (max > min) this.reach = { min, max };
-    this._applyPose(this.poses.neutral);
-  }
-
-  hitFeet(cx, cy) {
-    if (!this.ready) return false;
-    const r = this.canvas.getBoundingClientRect();
-    this._ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
-    this._ray.setFromCamera(this._ndc, this.camera);
-    this.scene.updateMatrixWorld(true);
-    this.model.traverse((o) => { if (o.isSkinnedMesh) { o.boundingSphere = null; o.boundingBox = null; } });
-    for (const h of this._ray.intersectObjects([this.deskBox, this.model], true)) {
-      if (h.object === this.deskBox) return false;
-      const mats = Array.isArray(h.object.material) ? h.object.material : [h.object.material];
-      const mat = mats[h.face?.materialIndex ?? 0] || mats[0];
-      if (!mat || mat.name === 'outline') continue;
-      if (FOOT_MATS.has(mat.name)) return true;
-      const g = h.object.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
-      if (!si || !sw || !h.face) return false;
-      let best = 0, bw = -1;
-      for (let i = 0; i < 4; i++) { const w = sw.getComponent(h.face.a, i); if (w > bw) { bw = w; best = i; } }
-      return FOOT_BONE.test(h.object.skeleton.bones[si.getComponent(h.face.a, best)]?.name || '');
-    }
-    return false;
-  }
-
-  poke() { this.bump = 1; }
-
   setEmotion(name) {
     name = (name || 'neutral').toLowerCase();
     this.emotion = EMOTIONS.includes(name) ? name : 'neutral';
@@ -407,10 +335,6 @@ export class Stage {
     if (!this.ready) return;
 
     this.mixer.update(dt);
-    if (this.bump > 0) {
-      this.bump = Math.max(0, this.bump - dt * 7);
-      this.holder.scale.set(1 + this.bump * 0.012, 1 - this.bump * 0.018, 1 + this.bump * 0.012);
-    }
 
     this.blinkClock += dt;
     if (this.blinkClock >= this.blinkAt) {

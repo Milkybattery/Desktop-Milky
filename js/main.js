@@ -5,8 +5,6 @@ import { Voice } from './voice.js';
 import { Memory } from './memory.js';
 import { buildSystem, streamChat, TagParser } from './brain.js';
 import { loadSettings, saveSettings } from './config.js';
-import { Clicker } from './clicker.js';
-import { Whiteboard } from './whiteboard.js?v=7';
 import { referenceMessages } from './references.js?v=7';
 
 const $ = (id) => document.getElementById(id);
@@ -42,25 +40,6 @@ stage.load('./assets/milky.glb')
     console.error(err);
     $('loading').textContent = "Couldn't load Milky's 3D model. Does your browser support WebGL?";
   });
-
-const clicker = new Clicker({ app: document.querySelector('.app'), row: document.body, stage });
-window.__milky.clicker = clicker;
-
-const board = new Whiteboard({ canvas: $('boardCanvas'), clear: $('boardClear'), undo: $('boardUndo'), redo: $('boardRedo'), size: $('boardSize'), canDraw: (e) => !stage.hitFeet(e.clientX, e.clientY) });
-
-$('boardSend').onclick = () => {
-  const url = board.snapshot();
-  if (!url) { flash('Draw something on the whiteboard first.', true); return; }
-  send({ text: '(the user is showing you what they drew on the whiteboard)', files: [{ kind: 'image', name: 'whiteboard.png', dataUrl: url, thumb: url }] });
-};
-
-$('stage').addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || e.target.closest('.corner, .pull')) return;
-  if (!stage.hitFeet(e.clientX, e.clientY)) return;
-  clicker.add(1);
-  clicker.pop(e.clientX, e.clientY);
-  stage.poke();
-});
 
 const savedFeet = memory.feet || {};
 let feetUp = !!savedFeet.up;

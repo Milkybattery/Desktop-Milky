@@ -26,17 +26,6 @@
       <div class="body"><div class="text" id="text"></div></div>
     </div>
 
-    <div class="board" id="board">
-      <canvas id="boardCanvas" aria-label="Whiteboard"></canvas>
-      <div class="tray">
-        <input type="range" id="boardSize" min="0.009" max="0.09" step="0.003" value="0.018" title="Brush size" aria-label="Brush size">
-        <button type="button" id="boardUndo" title="Undo" aria-label="Undo">&larr;</button>
-        <button type="button" id="boardRedo" title="Redo" aria-label="Redo">&rarr;</button>
-        <button type="button" id="boardClear" title="Erase everything" aria-label="Erase everything">&#x1F5D1;&#xFE0F;</button>
-        <button type="button" id="boardSend" title="Show Milky the whiteboard" aria-label="Show Milky the whiteboard">&#x2714;&#xFE0E;</button>
-      </div>
-    </div>
-
     <div class="corner">
       <button type="button" class="icon" id="logBtn" title="Conversation log" aria-label="Conversation log">
         <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>
@@ -66,31 +55,6 @@
   <input type="file" id="file" multiple hidden
     accept="image/*,application/pdf,.txt,.md,.json,.csv,.tsv,.log,.js,.ts,.py,.html,.css,.xml,.yml,.yaml,.ini,.toml,.c,.cpp,.java,.rs,.go,.sh">
 </main>
-
-  <aside class="panel" id="panel" aria-label="Milkyfoot clicker">
-    <div class="panel-in">
-      <div class="counter" id="counter">
-        <div class="big"><span id="feetCount">0</span> <span id="feetUnit">Milkyfeet</span></div>
-        <small id="feetRate">per second: 0</small>
-      </div>
-      <div class="cols">
-        <div class="col lanes-col">
-          <div class="tools" id="tools"></div>
-          <div class="ticker">Placeholder news ticker.</div>
-          <div class="lanes" id="lanes"></div>
-        </div>
-        <div class="col shop-col">
-          <div class="upgrades" id="upgrades"></div>
-          <div class="amt"><span>Buy</span><button type="button" class="on">1</button><button type="button">10</button><button type="button">100</button></div>
-          <div class="shop-list" id="shopList"></div>
-        </div>
-      </div>
-    </div>
-  </aside>
-
-  <button type="button" class="pull" id="pull" title="Pull out" aria-label="Pull out the Milkyfoot panel" aria-expanded="false">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-  </button>
 
 <dialog id="settings" class="sheet">
   <form method="dialog" id="settingsForm">
