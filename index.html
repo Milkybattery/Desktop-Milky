@@ -30,6 +30,9 @@
       <button type="button" class="icon" id="logBtn" title="Conversation log" aria-label="Conversation log">
         <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>
       </button>
+      <button type="button" class="icon" id="cogBtn" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>
+      </button>
     </div>
 
     <div class="dropzone" id="drop">Drop files to show Milky</div>
@@ -53,15 +56,41 @@
     accept="image/*,application/pdf,.txt,.md,.json,.csv,.tsv,.log,.js,.ts,.py,.html,.css,.xml,.yml,.yaml,.ini,.toml,.c,.cpp,.java,.rs,.go,.sh">
 </main>
 
+<dialog id="settings" class="sheet">
+  <form method="dialog" id="settingsForm">
+    <h2>Settings</h2>
+    <label>Your own OpenRouter API key (optional)
+      <input type="password" id="setKey" spellcheck="false" autocomplete="off">
+    </label>
+    <label>Model
+      <input type="text" id="setModel" spellcheck="false" autocomplete="off">
+      <small>Needs to accept images if you want to show her pictures.</small>
+    </label>
+    <label>Voice volume
+      <input type="range" id="setVol" min="0" max="1" step="0.05">
+    </label>
+    <label class="row"><input type="checkbox" id="setMute"> Mute her voice</label>
+    <label>Talking speed
+      <input type="range" id="setSpeed" min="0.025" max="0.12" step="0.005">
+    </label>
+    <div class="notes">
+      <strong>Things she has chosen to remember</strong>
+      <ul id="notesList"></ul>
+    </div>
+    <div class="actions">
+      <button type="button" id="clearMem" class="danger">Clear her memory</button>
+      <span class="spacer"></span>
+      <button value="cancel">Cancel</button>
+      <button value="save" id="saveSettings" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="logDlg" class="sheet">
   <form method="dialog">
     <h2>Conversation</h2>
     <div class="log" id="logList"></div>
-    <div class="actions">
-      <button type="button" id="clearMem" class="danger">Clear her memory</button>
-      <span class="spacer"></span>
-      <button class="primary" value="close">Close</button>
-    </div>
+    <div class="actions"><span class="spacer"></span><button class="primary" value="close">Close</button></div>
   </form>
 </dialog>
 
