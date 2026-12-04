@@ -1,81 +1,140 @@
-const WIDTH = 0.41;
-const HEIGHT = 0.174;
-const TOP = 0.046;
-const TIP_GAP = 0.2;
-const SHIFT = 0.05;
-const TAIL_HALF = 0.015;
+// Places the speech bubble and aims its tail, every frame, from where she actually is on screen.
+//
+//  - the bubble never overlaps her: it sits on the side with room (left, else right, else above)
+//    and narrows horizontally to fit the free space when she takes up a lot of the stage
+//  - the tail's base is the middle of the bubble's edge that faces her
+//  - the tail's tip is a fixed spot beside her head; it only moves when she does, not when she
+//    turns her head or changes pose, and it goes behind her if she covers it
 
 export class BubbleLayout {
   constructor({ stage, bubble }) {
     this.stage = stage;
     this.bubble = bubble;
     this.body = bubble.querySelector('.body');
-    this.textEl = bubble.querySelector('.text');
     this.path = bubble.querySelector('.shape path');
-    this.fitKey = '';
-    this.fit = null;
-  }
-
-  _fit(H, w, boxH, chrome) {
-    const text = this.textEl;
-    const key = `${Math.round(H)}|${Math.round(w)}|${text.textContent}`;
-    if (key === this.fitKey) return;
-
-    const fMax = Math.max(13, 0.045 * H), fMin = Math.max(8, 0.016 * H);
-    const fits = (f) => { text.style.fontSize = f + 'px'; return text.offsetHeight + chrome <= boxH + 0.5; };
-    let f = fMax;
-    if (text.textContent && !fits(fMax)) {
-      let lo = fMin, hi = fMax;
-      for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
-      f = lo;
-    }
-    text.style.fontSize = Math.floor(f * 2) / 2 + 'px';
-    this.fitKey = key;
+    this.side = 'left';
+    this.lim = 0;       // width the bubble may use, with hysteresis so it doesn't flicker
+    this.h = 0;         // bubble height from the last frame
+    this.fresh = true;  // snap to the first layout instead of easing
+    this.R = 80;        // rows in the silhouette profile
+    this.L = new Float32Array(this.R);
+    this.Rr = new Float32Array(this.R);
   }
 
   update() {
     const b = this.bubble;
-    if (b.classList.contains('hidden')) return;
-    const head = this.stage.headScreen();
-    if (!head) return;
-    const { W, H } = head;
+    if (b.classList.contains('hidden')) { this.fresh = true; return; }
+    const sil = this.stage.silhouette();
+    if (!sil || !sil.head) return;
+    const { W, H, buf, n, head } = sil;
+    const small = W < 520;
 
-    const m = 0.02 * W;
-    const ym = TOP * H;
-    const w = Math.min(W - 2 * m, WIDTH * H);
-    const boxH = HEIGHT * H;
-    const hx = head.x + SHIFT * H;
-    const x = Math.min(Math.max(hx - w / 2, m), W - m - w);
-    const tipAbsX = hx, tipAbsY = head.y - TIP_GAP * H;
+    const m = 0.035 * W;          // margin to the stage edge
+    const pad = 0.022 * W;        // keep this far from her
+    const tailMin = 0.06 * W;     // the tail always has at least this much room
+    const headGap = 0.115 * W;    // the tip sits this far from the spot she keeps her head
+    const prefW = (small ? 0.66 : 0.36) * W;
+    const minW = (small ? 0.4 : 0.17) * W;
+    const ym = 0.05 * H;
 
-    const sw = Math.max(2, 0.008 * H);
-    const r = 0.03 * H;
-    const pad = 0.022 * H;
+    // her outline as a left/right extent per row, grown by pad
+    const { R, L, Rr } = this;
+    const rowH = H / R;
+    L.fill(Infinity); Rr.fill(-Infinity);
+    let top = Infinity;
+    for (let i = 0; i < n; i += 2) {
+      const x = buf[i], y = buf[i + 1];
+      if (y < top) top = y;
+      const r0 = Math.max(0, Math.floor((y - pad) / rowH));
+      const r1 = Math.min(R - 1, Math.floor((y + pad) / rowH));
+      for (let r = r0; r <= r1; r++) {
+        if (x - pad < L[r]) L[r] = x - pad;
+        if (x + pad > Rr[r]) Rr[r] = x + pad;
+      }
+    }
+
+    // free width beside her over the rows the bubble covers
+    const rs = Math.max(0, Math.floor(ym / rowH));
+    const re = Math.min(R - 1, Math.floor((ym + Math.max(this.h, 0.1 * H)) / rowH));
+    let leftEdge = Infinity, rightEdge = -Infinity;
+    for (let r = rs; r <= re; r++) {
+      if (L[r] < leftEdge) leftEdge = L[r];
+      if (Rr[r] > rightEdge) rightEdge = Rr[r];
+    }
+    if (leftEdge === Infinity) { leftEdge = W; rightEdge = 0; }
+    const availL = leftEdge - tailMin - m;
+    const availR = W - m - (rightEdge + tailMin);
+    const roomTop = top - pad - tailMin - ym;
+
+    // pick a side, staying put while it still fits
+    let side = this.side;
+    const okL = availL >= minW, okR = availR >= minW, okT = roomTop >= 0.18 * H;
+    const stays = (side === 'left' && availL >= minW * 0.9)
+      || (side === 'right' && availR >= minW * 0.9)
+      || (side === 'top' && okT && !okL && !okR);
+    if (!stays) side = okL ? 'left' : okR ? 'right' : okT ? 'top' : (availL >= availR ? 'left' : 'right');
+    if (side !== this.side) { this.side = side; this.fresh = true; }
+
+    let x, w, maxH = H - ym - m;
+    if (side === 'top') {
+      w = Math.min(1.25 * prefW, W - 2 * m);
+      x = Math.min(Math.max(head.x - w / 2, m), W - m - w);
+      maxH = Math.max(0.12 * H, roomTop);
+    } else {
+      // she can only squeeze the bubble hard; it grows back gently
+      const raw = side === 'left' ? availL : availR;
+      const slack = 0.012 * W, grow = 0.02 * W;
+      if (this.fresh) this.lim = raw - slack;
+      else if (raw < this.lim) this.lim = raw - slack;
+      else if (raw > this.lim + slack + grow) this.lim += (raw - slack - this.lim) * 0.1;
+      w = Math.min(prefW, Math.max(0.1 * W, this.lim));
+      x = side === 'left' ? m : W - m - w;
+    }
+    this.fresh = false;
+
     const q = (v) => Math.round(v * 2) / 2;
-    b.style.setProperty('--bw', q(sw) + 'px');
-    b.style.setProperty('--r', q(r) + 'px');
-    b.style.setProperty('--pad', q(pad) + 'px');
     b.style.left = q(x) + 'px';
     b.style.top = q(ym) + 'px';
     b.style.width = q(w) + 'px';
-    b.style.height = q(boxH) + 'px';
+    b.style.maxHeight = q(maxH) + 'px';
+    this.body.style.maxHeight = q(maxH) + 'px';
+    const bw = b.offsetWidth, bh = b.offsetHeight;
+    this.h = bh;
 
-    this._fit(H, w, boxH, 2 * (pad + sw));
-    const bw = w, bh = boxH;
+    // tail tip: a fixed spot beside her head, on the side the bubble is on. It depends only on where
+    // her base is, so it stays put when she turns her head, lifts her feet or the bubble resizes.
+    const away = side === 'right' ? 1 : side === 'top' ? 0 : -1;
+    const tipAbsX = head.x + away * headGap;
+    const tipAbsY = head.y - (side === 'top' ? headGap : 0);
 
-    const bx = x + bw / 2, by = ym + bh;
+    // base: the middle of the bubble's edge that faces the tip
+    const cx = x + bw / 2, cy = ym + bh / 2;
+    const dx = tipAbsX - cx, dy = tipAbsY - cy;
+    const tx = dx ? (bw / 2) / Math.abs(dx) : Infinity;
+    const ty = dy ? (bh / 2) / Math.abs(dy) : Infinity;
+    let nx = 0, ny = 0;
+    if (tx < ty) nx = dx > 0 ? 1 : -1; else ny = dy > 0 ? 1 : -1;
+    const bx = nx ? x + (nx > 0 ? bw : 0) : cx;
+    const by = nx ? cy : ym + (ny > 0 ? bh : 0);
     const tipX = tipAbsX - x, tipY = tipAbsY - ym;
 
-    const rr = Math.min(r, bw / 2 - sw, bh / 2 - sw);
+    // one outline for bubble and tail, so there is no seam between them
+    const sw = Math.max(2, 0.005 * W);
+    const r = Math.min(0.026 * W, bw / 2 - sw, bh / 2 - sw);
     const x0 = sw / 2, y0 = sw / 2, x1 = bw - sw / 2, y1 = bh - sw / 2;
-    const mx = bw / 2;
-    const hw = Math.max(1, Math.min(TAIL_HALF * H, (bw - 2 * rr) * 0.45));
+    const mx = bw / 2, my = bh / 2;
+    const edge = nx ? bh : bw;
+    const hw = Math.max(1, Math.min(0.02 * W, (edge - 2 * r) * 0.45));
     const T = `L${tipX.toFixed(1)} ${tipY.toFixed(1)} `;
-    const d = `M${x0 + rr} ${y0} L${x1 - rr} ${y0} A${rr} ${rr} 0 0 1 ${x1} ${y0 + rr} ` +
-      `L${x1} ${y1 - rr} A${rr} ${rr} 0 0 1 ${x1 - rr} ${y1} ` +
-      `L${mx + hw} ${y1} ${T}L${mx - hw} ${y1} ` +
-      `L${x0 + rr} ${y1} A${rr} ${rr} 0 0 1 ${x0} ${y1 - rr} ` +
-      `L${x0} ${y0 + rr} A${rr} ${rr} 0 0 1 ${x0 + rr} ${y0} Z`;
+    let d = `M${x0 + r} ${y0} `;
+    if (ny < 0) d += `L${mx - hw} ${y0} ${T}L${mx + hw} ${y0} `;
+    d += `L${x1 - r} ${y0} A${r} ${r} 0 0 1 ${x1} ${y0 + r} `;
+    if (nx > 0) d += `L${x1} ${my - hw} ${T}L${x1} ${my + hw} `;
+    d += `L${x1} ${y1 - r} A${r} ${r} 0 0 1 ${x1 - r} ${y1} `;
+    if (ny > 0) d += `L${mx + hw} ${y1} ${T}L${mx - hw} ${y1} `;
+    d += `L${x0 + r} ${y1} A${r} ${r} 0 0 1 ${x0} ${y1 - r} `;
+    if (nx < 0) d += `L${x0} ${my + hw} ${T}L${x0} ${my - hw} `;
+    d += `L${x0} ${y0 + r} A${r} ${r} 0 0 1 ${x0 + r} ${y0} Z`;
     this.path.setAttribute('d', d);
     this.path.setAttribute('stroke-width', sw);
     b.style.transformOrigin = `${(bx - x).toFixed(1)}px ${(by - ym).toFixed(1)}px`;

@@ -1,3 +1,6 @@
+// The speech bubble: types each part out letter by letter with a blip per letter,
+// and moves on to the next [NEXT] part after a reading pause.
+
 export class Speaker {
   constructor({ bubble, textEl, voice, stage, letterSeconds = 0.06 }) {
     this.bubble = bubble;
@@ -12,37 +15,26 @@ export class Speaker {
     this.nextAt = 0;
     this.doneAt = 0;
     this.hideTimer = null;
-    this.restEl = document.createElement('span');
-    this.restEl.className = 'rest';
-    this.live = false;
-    this.onFinish = null;
-    this.onPartStart = null;
+    this.live = false;       // a reply is in progress or still being shown
+    this.onFinish = null;    // called when the last part has been read
+    this.onPartStart = null; // called as each part starts, before its own actions
     requestAnimationFrame((t) => this._tick(t));
     bubble.addEventListener('click', () => this.skip());
   }
 
   setSpeed(letterSeconds) { this.step = letterSeconds * 1000; }
 
+  // a new reply is on its way: show the thinking dots until text arrives
   begin() {
     clearTimeout(this.hideTimer);
     this.parts = [{ chars: [], actions: [], closed: false }];
     this.idx = 0;
     this.started = false;
     this.live = true;
-    this._clear();
+    this.textEl.replaceChildren();
     this.bubble.classList.remove('hidden');
     this.bubble.classList.add('thinking');
     this.stage.setTalking(false);
-  }
-
-  _clear() { this.textEl.replaceChildren(this.restEl); this.restEl.textContent = ''; }
-
-  _syncRest() {
-    const p = this.parts[this.idx];
-    if (!this.started || !p) return;
-    let t = '';
-    for (let i = this.shown; i < p.chars.length; i++) t += p.chars[i].ch;
-    this.restEl.textContent = t;
   }
 
   _cur() { return this.parts[this.parts.length - 1]; }
@@ -50,9 +42,9 @@ export class Speaker {
   push(text, shaky) {
     const p = this._cur();
     for (const ch of text) p.chars.push({ ch, shaky });
-    if (p === this.parts[this.idx]) this._syncRest();
   }
 
+  // run something (an emotion change, say) when the part currently being written starts showing
   action(fn) { this._cur().actions.push(fn); }
 
   next() {
@@ -62,9 +54,11 @@ export class Speaker {
 
   end() {
     this._cur().closed = true;
+    // a reply that produced no text at all
     if (this.parts.every((p) => !p.chars.length)) this._finish();
   }
 
+  // click: reveal everything in this part, or skip the reading pause
   skip() {
     const p = this.parts[this.idx];
     if (!p || !this.started) return;
@@ -88,14 +82,10 @@ export class Speaker {
     } else {
       node = document.createTextNode(ch);
     }
-    this.textEl.insertBefore(node, this.restEl);
-    this._syncRest();
+    this.textEl.appendChild(node);
     if (sound && /[a-z]/i.test(ch)) { this.voice.blip(ch); this.stage.blip(); }
     const box = this.textEl.parentElement;
-    if (box.scrollHeight > box.clientHeight + 1) {
-      const fs = parseFloat(this.textEl.style.fontSize) || 20;
-      box.scrollTop = Math.max(0, this.restEl.offsetTop - box.clientHeight + fs * 1.6);
-    }
+    box.scrollTop = box.scrollHeight;
   }
 
   _delay(ch) {
@@ -114,13 +104,12 @@ export class Speaker {
     if (!p) return;
 
     if (!this.started) {
-      if (!p.chars.length) return;
+      if (!p.chars.length) return; // still waiting for the first words
       this.started = true;
       this.shown = 0;
       this.doneAt = 0;
       this.nextAt = now + 120;
-      this._clear();
-      this._syncRest();
+      this.textEl.replaceChildren();
       this.bubble.classList.remove('thinking');
       if (this.onPartStart) this.onPartStart();
       for (const fn of p.actions) fn();
@@ -131,11 +120,11 @@ export class Speaker {
       const ch = p.chars[this.shown].ch;
       this._reveal(true);
       this.nextAt += this._delay(ch);
-      if (this.nextAt < now - 200) this.nextAt = now;
+      if (this.nextAt < now - 200) this.nextAt = now; // tab was in the background
     }
 
     if (this.shown >= p.chars.length) {
-      if (!p.closed) return;
+      if (!p.closed) return; // more of this part is still streaming in
       this.stage.setTalking(false);
       if (!this.doneAt) this.doneAt = now + Math.max(900, p.chars.length * 45);
       if (now >= this.doneAt) {
@@ -143,7 +132,7 @@ export class Speaker {
           this.idx++;
           this.started = false;
         } else if (this.idx < this.parts.length - 1) {
-          return;
+          return; // the next part has not started streaming yet
         } else {
           this._finish();
         }
@@ -160,6 +149,7 @@ export class Speaker {
     if (this.onFinish) this.onFinish();
   }
 
+  // show a line without involving the model (greetings, errors)
   say(text) {
     this.begin();
     this.push(text, false);
