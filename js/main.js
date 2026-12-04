@@ -4,7 +4,7 @@ import { BubbleLayout } from './bubble.js?v=7';
 import { Voice } from './voice.js';
 import { Memory } from './memory.js';
 import { buildSystem, streamChat, TagParser } from './brain.js';
-import { loadSettings, saveSettings } from './config.js';
+import { loadSettings } from './config.js';
 import { referenceMessages } from './references.js?v=7';
 
 const $ = (id) => document.getElementById(id);
@@ -250,7 +250,7 @@ async function send(override) {
     parser.end();
     speaker.end();
     if (!spoken.trim()) {
-      flash('The model sent back an empty reply. Try again, or pick another model in settings.');
+      flash('The model sent back an empty reply. Try again in a moment.');
       $('bubble').classList.add('hidden');
     } else {
       memory.addExchange(remembered.trim() || '(attachment)', raw.trim());
@@ -272,43 +272,6 @@ async function send(override) {
   }
 }
 
-const settingsDlg = $('settings');
-$('cogBtn').onclick = () => {
-  $('setKey').value = settings.apiKey || '';
-  $('setModel').value = settings.model || '';
-  $('setVol').value = settings.volume;
-  $('setMute').checked = !!settings.muted;
-  $('setSpeed').value = settings.letterSeconds;
-  const ul = $('notesList');
-  ul.replaceChildren();
-  if (!memory.notes.length) {
-    const li = document.createElement('li'); li.textContent = 'Nothing yet.'; ul.appendChild(li);
-  }
-  for (const n of memory.notes) { const li = document.createElement('li'); li.textContent = n; ul.appendChild(li); }
-  settingsDlg.showModal();
-};
-settingsDlg.addEventListener('close', () => {
-  if (settingsDlg.returnValue !== 'save') return;
-  settings.apiKey = $('setKey').value.trim();
-  settings.model = $('setModel').value.trim();
-  settings.volume = Number($('setVol').value);
-  settings.muted = $('setMute').checked;
-  settings.letterSeconds = Number($('setSpeed').value);
-  voice.setVolume(settings.volume);
-  voice.muted = settings.muted;
-  speaker.setSpeed(settings.letterSeconds);
-  saveSettings({ ...settings });
-  flash('Settings saved.', true);
-});
-$('clearMem').onclick = () => {
-  if (confirm('Make Milky forget the whole conversation and everything she chose to remember?')) {
-    memory.clear();
-    memory.setFeet?.(feetUp, feetSince, feetUps);
-    flash('She has forgotten everything.', true);
-    settingsDlg.close('cancel');
-  }
-};
-
 $('logBtn').onclick = () => {
   const list = $('logList');
   list.replaceChildren();
@@ -325,6 +288,16 @@ $('logBtn').onclick = () => {
   }
   $('logDlg').showModal();
   list.scrollTop = list.scrollHeight;
+};
+
+$('clearMem').onclick = () => {
+  if (confirm('Make Milky forget the whole conversation and everything she chose to remember?')) {
+    memory.clear();
+    memory.setFeet?.(feetUp, feetSince, feetUps);
+    $('logList').replaceChildren();
+    const d = document.createElement('div'); d.className = 'msg'; d.textContent = 'No messages yet.'; $('logList').appendChild(d);
+    flash('She has forgotten everything.', true);
+  }
 };
 
 let greeted = false;
