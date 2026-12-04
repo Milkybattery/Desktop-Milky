@@ -52,45 +52,47 @@ body {
 }
 .loading.done { opacity: 0; pointer-events: none; }
 
+/* ---------- speech bubble ---------- */
 .bubble {
   position: absolute;
-  left: 0; top: 0; width: 40cqh;
+  left: 4cqw; top: 9cqh;
+  width: 36cqw;
+  max-height: 80cqh;
   display: flex;
   transform-origin: 100% 70%;
   transition: opacity .2s, transform .2s;
   cursor: pointer;
-  z-index: 1;
+  z-index: 1;   /* behind the canvas, so she is in front of it */
 }
 .bubble.hidden { opacity: 0; transform: scale(.85); pointer-events: none; }
 
 .bubble .body {
   flex: 1;
   min-width: 0;
-  display: flex; flex-direction: column;
+  max-height: 80cqh;
   overflow-y: auto;
   scrollbar-width: none;
-  background: none;
-  border: var(--bw, 3px) solid transparent;
-  border-radius: var(--r, 10px);
+  background: none;   /* the white shape and outline (tail included) are drawn by .shape */
+  border: max(2px, .5cqw) solid transparent;
+  border-radius: 2.6cqw;
   position: relative;
-  padding: var(--pad, 12px);
+  padding: 1.6cqw 2cqw;
 }
 .bubble .body::-webkit-scrollbar { display: none; }
 
 .bubble .text {
-  flex: none;
-  margin-block: auto;
   font-family: "Milky", system-ui, sans-serif;
   font-weight: 700;
-  font-size: var(--fs, 20px);
-  line-height: 1.22;
+  font-size: clamp(13px, 2.35cqw, 30px);
+  line-height: 1.28;
   color: var(--ink);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+  min-height: 2.6em;
 }
-.bubble .rest { visibility: hidden; }
 
-.bubble.thinking .text::after {
+/* thinking dots while she waits on the model */
+.bubble.thinking .text:empty::after {
   content: "...";
   letter-spacing: .12em;
   animation: dots 1s steps(4, jump-none) infinite;
@@ -202,6 +204,7 @@ dialog button.danger { background: transparent; color: #ff8c9a; padding-left: 0;
 @media (max-width: 700px) {
   body { --aspect: 1.25; }
   .app { width: min(100vw - 20px, (100dvh - 150px) * var(--aspect)); }
+  .bubble .text { font-size: clamp(13px, 4.2cqw, 22px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .shaky { animation: none; }
