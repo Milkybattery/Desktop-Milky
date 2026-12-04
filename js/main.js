@@ -1,6 +1,6 @@
 import { Stage } from './stage.js';
 import { Speaker } from './speaker.js?v=7';
-import { BubbleLayout } from './bubble.js?v=7';
+import { BubbleLayout } from './bubble.js?v=8';
 import { Voice } from './voice.js';
 import { Memory } from './memory.js';
 import { buildSystem, streamChat, TagParser } from './brain.js';
