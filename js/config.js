@@ -1,7 +1,7 @@
 export const DEFAULTS = {
   apiKey: "",
   proxyUrl: "https://milky-proxy.zestyhoneyda.workers.dev/",
-  model: "nemotron-3.5-super-vl:free",
+  model: "nvidia/nemotron-3.5-super-vl:free",
   maxTokens: 3000,
   historyMessages: 16,
   letterSeconds: 0.06,
