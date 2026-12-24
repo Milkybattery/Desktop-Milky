@@ -1,7 +1,7 @@
 export const DEFAULTS = {
   apiKey: "",
   proxyUrl: "https://milky-proxy.zestyhoneyda.workers.dev/",
-  model: "particle-ai/particle-1:free",
+  model: "openrouter/free",
   maxTokens: 3000,
   historyMessages: 16,
   letterSeconds: 0.06,
